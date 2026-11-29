@@ -20,3 +20,10 @@ variable "instance_profile_name" {
   type        = string
   default     = "LabInstanceProfile"
 }
+
+variable "grafana_admin_password" {
+  description = "Senha inicial do usuario admin do Grafana"
+  type        = string
+  default     = "admin"
+  sensitive   = true
+}

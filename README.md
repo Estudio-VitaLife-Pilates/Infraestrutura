@@ -227,6 +227,58 @@ executar consultas no Athena e ler/gravar objetos nos prefixos `logs/` e
 Os logs da aplicação e do sistema podem conter dados sensíveis; evite imprimir
 senhas, tokens ou dados pessoais nos logs.
 
+## Pipeline de dados do Pilates
+
+A stack CloudFormation cria cinco URLs de Lambda publicadas nas saídas
+`BronzeUploadFunctionUrl`, `SidraIngestFunctionUrl`,
+`TrendsIngestFunctionUrl`, `SilverTransformFunctionUrl` e
+`GoldAggregateFunctionUrl`. Invoque-as nesta ordem:
+
+1. `BronzeUploadFunctionUrl` baixa o ZIP oficial do Vigitel e grava
+   `vigitel/zip/` e `vigitel/csv/` no bucket bronze.
+2. `SidraIngestFunctionUrl` consulta a API do SIDRA/IBGE, tabela `7236`,
+   variável `10443`, sexo total e local de exercício `48059`, e grava
+   `sidra/raw/sidra-7236-home-office.json`.
+3. `TrendsIngestFunctionUrl` consulta a API não oficial do Google Trends para
+   `pilates`, `home office` e `atividade física`, com `geo=BR`, e grava os CSVs
+   em `google_trends/raw/`. Se o Google retornar `429`, exporte os CSVs pela
+   interface e faça upload manual para esse mesmo prefixo, mantendo os nomes
+   `google-trends-interesse-por-semana.csv` e
+   `google-trends-termos-relacionados.csv`.
+4. `SilverTransformFunctionUrl` recorta o Vigitel para as colunas de perfil e
+   atividade física, filtra o SIDRA para o percentual de trabalho no domicílio
+   e normaliza o Google Trends. O indicador binário de atividade física no
+   lazer usa `atilaz` até 2011, `ativo_livre` de 2012 a 2022 e
+   `ati_livre_2023 >= 150` de 2023 em diante.
+5. `GoldAggregateFunctionUrl` calcula prevalências ponderadas por ano, médias
+   do índice do Google Trends, a tabela combinada e as correlações usadas no
+   dashboard. Os CSVs ficam em `analytics/csv/<tabela>/` no bucket gold.
+
+O GitHub Actions executa essa sequência uma vez após o `sam deploy` do job
+`data-lake`. Depois disso, regras do EventBridge atualizam o pipeline toda
+segunda-feira: SIDRA às 02:00, Google Trends às 02:15, silver às 03:00 e gold
+às 03:30. A ingestão pesada do Vigitel não é agendada porque a fonte é anual.
+
+O Terraform cria os bancos Glue `infra_pilates_silver` e
+`infra_pilates_gold`, crawlers sob demanda para a camada silver e tabelas
+externas para os CSVs da camada gold. O workgroup Athena
+`infra-pilates-analytics` salva resultados em
+`s3://infra-pilates-gold-${AWS_ACCOUNT_ID}/athena-results/`.
+
+O Terraform também sobe uma instância EC2 com Grafana em Docker, instala o
+plugin `grafana-athena-datasource` e copia os arquivos de `grafana/` para o
+bucket gold. As saídas `grafana_public_ip` e `grafana_url` apontam para o
+serviço; o login inicial é `admin` com a senha da variável
+`grafana_admin_password`. O datasource usa `authType: default`, portanto a
+instância precisa de um instance profile com permissões de Athena, Glue e S3.
+
+Para rodar o Grafana localmente, monte `~/.aws` em `/root/.aws` do container e
+monte `grafana/provisioning/datasources` em
+`/etc/grafana/provisioning/datasources`, `grafana/provisioning/dashboards` em
+`/etc/grafana/provisioning/dashboards` e `grafana/dashboards` em
+`/var/lib/grafana/dashboards`. O dashboard `pilates-insights.json` usa o
+database `infra_pilates_gold` e o workgroup `infra-pilates-analytics`.
+
 ## Persistência e destruição
 
 O volume EBS do MySQL tem `prevent_destroy` para evitar perda acidental dos

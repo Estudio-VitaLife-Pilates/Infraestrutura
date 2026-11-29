@@ -86,6 +86,270 @@ Resources:
       Principal: "*"
       InvokedViaFunctionUrl: true
 
+  SidraIngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: sidra_bronze
+      Runtime: python3.12
+      Handler: app.lambda_handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 300
+      MemorySize: 512
+      CodeUri: lambda/
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref BronzeBucket
+          FILE_URL: https://apisidra.ibge.gov.br/values/t/7236/n1/all/v/10443/p/all/c2/6794/c903/48059?formato=json
+          FILE_NAME: sidra-7236-home-office.json
+          PREFIX_BASE: sidra/
+          DOWNLOAD_TIMEOUT: "120"
+
+  SidraIngestFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt SidraIngestFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+
+  SidraIngestFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SidraIngestFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  SidraIngestFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SidraIngestFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  TrendsIngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: google_trends_bronze
+      Runtime: python3.12
+      Handler: trends.lambda_handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 600
+      MemorySize: 512
+      CodeUri: lambda/
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref BronzeBucket
+          PREFIX_BASE: google_trends/
+          GEO: BR
+          LANG: pt-BR
+          TZ: "0"
+          TIMEFRAME: 2011-01-01 2026-11-29
+          KEYWORDS: pilates,home office,atividade física
+          RESOLUTION: WEEK
+
+  TrendsIngestFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt TrendsIngestFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+
+  TrendsIngestFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TrendsIngestFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  TrendsIngestFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TrendsIngestFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  SilverTransformFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: datatransform_silver
+      Runtime: python3.12
+      Handler: silver.lambda_handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 900
+      MemorySize: 1024
+      EphemeralStorage:
+        Size: 2048
+      CodeUri: lambda/
+      Environment:
+        Variables:
+          SOURCE_BUCKET: !Ref BronzeBucket
+          TARGET_BUCKET: !Ref SilverBucket
+          SOURCES: vigitel,sidra,google_trends
+          GEO: BR
+
+  SilverTransformFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt SilverTransformFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+
+  SilverTransformFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SilverTransformFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  SilverTransformFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SilverTransformFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  GoldAggregateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: dataaggregate_gold
+      Runtime: python3.12
+      Handler: gold.lambda_handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+      Timeout: 900
+      MemorySize: 1024
+      EphemeralStorage:
+        Size: 2048
+      CodeUri: lambda/
+      Environment:
+        Variables:
+          SOURCE_BUCKET: !Ref SilverBucket
+          TARGET_BUCKET: !Ref GoldBucket
+          TARGET_PREFIX: analytics/csv/
+
+  GoldAggregateFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt GoldAggregateFunction.Arn
+      AuthType: NONE
+      Cors:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+
+  GoldAggregateFunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GoldAggregateFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+  GoldAggregateFunctionInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GoldAggregateFunction
+      Action: lambda:InvokeFunction
+      Principal: "*"
+      InvokedViaFunctionUrl: true
+
+  RefreshSidraRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Atualiza semanalmente a base SIDRA de home office na bronze
+      ScheduleExpression: cron(0 2 ? * MON *)
+      State: ENABLED
+      Targets:
+        - Id: SidraIngestTarget
+          Arn: !GetAtt SidraIngestFunction.Arn
+
+  RefreshSidraPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SidraIngestFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RefreshSidraRule.Arn
+
+  RefreshTrendsRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Atualiza semanalmente o Google Trends na bronze
+      ScheduleExpression: cron(15 2 ? * MON *)
+      State: ENABLED
+      Targets:
+        - Id: TrendsIngestTarget
+          Arn: !GetAtt TrendsIngestFunction.Arn
+
+  RefreshTrendsPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TrendsIngestFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RefreshTrendsRule.Arn
+
+  RefreshSilverRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Reconstrói a camada silver semanalmente apos as ingests
+      ScheduleExpression: cron(0 3 ? * MON *)
+      State: ENABLED
+      Targets:
+        - Id: SilverTransformTarget
+          Arn: !GetAtt SilverTransformFunction.Arn
+
+  RefreshSilverPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SilverTransformFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RefreshSilverRule.Arn
+
+  RefreshGoldRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Recalcula a camada gold usada pelo Grafana semanalmente
+      ScheduleExpression: cron(30 3 ? * MON *)
+      State: ENABLED
+      Targets:
+        - Id: GoldAggregateTarget
+          Arn: !GetAtt GoldAggregateFunction.Arn
+
+  RefreshGoldPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GoldAggregateFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RefreshGoldRule.Arn
+
 Outputs:
   BronzeBucketName:
     Description: Nome do bucket S3 bronze
@@ -106,3 +370,44 @@ Outputs:
   BronzeUploadFunctionUrl:
     Description: URL HTTPS publica para envio de arquivos ao bucket bronze
     Value: !GetAtt BronzeUploadFunctionUrl.FunctionUrl
+
+  SidraIngestFunctionName:
+    Description: Nome da funcao Lambda de ingestao do SIDRA
+    Value: !Ref SidraIngestFunction
+
+  SidraIngestFunctionUrl:
+    Description: URL HTTPS publica para ingestao do SIDRA na camada bronze
+    Value: !GetAtt SidraIngestFunctionUrl.FunctionUrl
+
+  TrendsIngestFunctionName:
+    Description: Nome da funcao Lambda de ingestao do Google Trends
+    Value: !Ref TrendsIngestFunction
+
+  TrendsIngestFunctionUrl:
+    Description: URL HTTPS publica para ingestao do Google Trends na camada bronze
+    Value: !GetAtt TrendsIngestFunctionUrl.FunctionUrl
+
+  SilverTransformFunctionName:
+    Description: Nome da funcao Lambda de transformacao silver
+    Value: !Ref SilverTransformFunction
+
+  SilverTransformFunctionUrl:
+    Description: URL HTTPS publica para transformar dados para a camada silver
+    Value: !GetAtt SilverTransformFunctionUrl.FunctionUrl
+
+  GoldAggregateFunctionName:
+    Description: Nome da funcao Lambda de agregacao gold
+    Value: !Ref GoldAggregateFunction
+
+  GoldAggregateFunctionUrl:
+    Description: URL HTTPS publica para agregar dados para a camada gold
+    Value: !GetAtt GoldAggregateFunctionUrl.FunctionUrl
+
+  RefreshRules:
+    Description: Regras do EventBridge que atualizam o pipeline semanalmente
+    Value: !Join
+      - ","
+      - - !Ref RefreshSidraRule
+        - !Ref RefreshTrendsRule
+        - !Ref RefreshSilverRule
+        - !Ref RefreshGoldRule

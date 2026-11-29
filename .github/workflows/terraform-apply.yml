@@ -16,6 +16,7 @@ jobs:
   data-lake:
     name: Deploy CloudFormation data lake
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     environment: development
 
     steps:
@@ -44,6 +45,35 @@ jobs:
           --stack-name infra-pilates-data-lake
           --template-file cloudformation/data-lake.yml
           --region us-east-1
+
+      - name: Executar ingestao inicial
+        run: |
+          set -euo pipefail
+
+          invoke() {
+            local fn="$1"
+            echo "Invocando $fn"
+            aws lambda invoke \
+              --function-name "$fn" \
+              --payload '{}' \
+              --cli-binary-format raw-in-base64-out \
+              "/tmp/$fn.json" > "/tmp/$fn.status"
+            local status
+            status="$(cat "/tmp/$fn.status")"
+            echo "$fn -> HTTP $status"
+            if [ "$status" != "200" ]; then
+              cat "/tmp/$fn.json"
+              return 1
+            fi
+          }
+
+          invoke datainjector_bronze
+          invoke sidra_bronze
+          if ! invoke google_trends_bronze; then
+            echo "::warning::Google Trends falhou; os CSVs podem ser enviados manualmente para google_trends/raw/."
+          fi
+          invoke datatransform_silver
+          invoke dataaggregate_gold
 
   plan:
     name: Terraform plan
@@ -138,3 +168,66 @@ jobs:
 
       - name: Apply plan
         run: terraform apply -input=false -auto-approve tfplan
+
+  resumo:
+    name: Resumo final dos outputs
+    runs-on: ubuntu-latest
+    needs: apply
+    environment: development
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SECRET_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.6
+          terraform_wrapper: false
+
+      - name: Configure Terraform state bucket
+        run: echo "TF_STATE_BUCKET=infra-pilates-bronze-$(aws sts get-caller-identity --query Account --output text)" >> "$GITHUB_ENV"
+
+      - name: Initialize Terraform
+        run: terraform init -input=false -backend-config="bucket=$TF_STATE_BUCKET"
+
+      - name: Publicar resumo dos outputs
+        run: |
+          set -euo pipefail
+          resumo="/tmp/resumo-infra.md"
+
+          {
+            echo "# Resumo da infraestrutura"
+            echo
+            echo "## Acessos principais"
+            echo
+            echo "- **Frontend (ALB):** http://$(terraform output -raw alb_dns_name)"
+            echo "- **Grafana:** $(terraform output -raw grafana_url)"
+            echo "- **Bucket bronze:** $(aws cloudformation describe-stacks --stack-name infra-pilates-data-lake --region us-east-1 --query "Stacks[0].Outputs[?OutputKey=='BronzeBucketName'].OutputValue" --output text)"
+            echo "- **Bucket silver:** $(aws cloudformation describe-stacks --stack-name infra-pilates-data-lake --region us-east-1 --query "Stacks[0].Outputs[?OutputKey=='SilverBucketName'].OutputValue" --output text)"
+            echo "- **Bucket gold:** $(aws cloudformation describe-stacks --stack-name infra-pilates-data-lake --region us-east-1 --query "Stacks[0].Outputs[?OutputKey=='GoldBucketName'].OutputValue" --output text)"
+            echo
+            echo "## Outputs Terraform"
+            echo
+            terraform output -json > /tmp/tf-outputs.json
+            jq -r 'to_entries[] | "- **\(.key)** — \(.value.description // ""): \(.value.value | tostring)"' /tmp/tf-outputs.json
+            echo
+            echo "## Outputs CloudFormation — data lake"
+            echo
+            aws cloudformation describe-stacks \
+              --stack-name infra-pilates-data-lake \
+              --region us-east-1 \
+              --query "Stacks[0].Outputs[]" \
+              --output json > /tmp/cf-outputs.json
+            jq -r '.[] | "- **\(.OutputKey)** — \(.Description // ""): \(.OutputValue)"' /tmp/cf-outputs.json
+          } | tee "$resumo"
+
+          cat "$resumo" >> "$GITHUB_STEP_SUMMARY"
