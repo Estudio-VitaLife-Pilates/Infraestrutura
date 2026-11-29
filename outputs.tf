@@ -73,6 +73,31 @@ output "athena_vigitel_workgroup" {
   value       = aws_athena_workgroup.vigitel.name
 }
 
+output "glue_silver_database_name" {
+  description = "Nome do banco de dados Glue com os dados recortados da camada silver"
+  value       = aws_glue_catalog_database.silver.name
+}
+
+output "glue_gold_database_name" {
+  description = "Nome do banco de dados Glue com as agregacoes da camada gold"
+  value       = aws_glue_catalog_database.gold.name
+}
+
+output "athena_analytics_workgroup" {
+  description = "Workgroup Athena usado pelo dashboard Grafana"
+  value       = aws_athena_workgroup.analytics.name
+}
+
+output "grafana_public_ip" {
+  description = "IP publico da instancia EC2 que hospeda o Grafana"
+  value       = aws_instance.grafana.public_ip
+}
+
+output "grafana_url" {
+  description = "URL do Grafana provisionado automaticamente"
+  value       = "http://${aws_instance.grafana.public_ip}:3000"
+}
+
 output "nat_gateway_ip" {
   description = "IP publico do NAT Gateway (saida de internet da subnet privada)"
   value       = aws_eip.nat.public_ip

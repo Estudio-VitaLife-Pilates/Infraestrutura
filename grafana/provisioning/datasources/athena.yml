@@ -1,0 +1,15 @@
+apiVersion: 1
+
+datasources:
+  - name: Amazon Athena Pilates
+    uid: pilates-athena
+    type: grafana-athena-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      authType: default
+      defaultRegion: us-east-1
+      catalog: AwsDataCatalog
+      database: infra_pilates_gold
+      workgroup: infra-pilates-analytics
