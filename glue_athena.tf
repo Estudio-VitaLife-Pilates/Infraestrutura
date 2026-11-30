@@ -165,7 +165,7 @@ resource "aws_glue_catalog_table" "gold_vigitel_atividade_fisica_por_ano" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/vigitel_atividade_fisica_por_ano/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/vigitel-atividade-fisica-por-ano/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false
@@ -219,7 +219,7 @@ resource "aws_glue_catalog_table" "gold_sidra_home_office_por_ano" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/sidra_home_office_por_ano/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/sidra-home-office-por-ano/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false
@@ -269,7 +269,7 @@ resource "aws_glue_catalog_table" "gold_google_trends_interesse_por_ano" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/google_trends_interesse_por_ano/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/google-trends-interesse-por-ano/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false
@@ -316,6 +316,122 @@ resource "aws_glue_catalog_table" "gold_google_trends_interesse_por_ano" {
   }
 }
 
+resource "aws_glue_catalog_table" "gold_google_trends_interesse_mensal" {
+  name          = "google_trends_interesse_mensal"
+  database_name = aws_glue_catalog_database.gold.name
+  table_type    = "EXTERNAL_TABLE"
+
+  parameters = {
+    classification           = "csv"
+    "skip.header.line.count" = "1"
+  }
+
+  storage_descriptor {
+    location      = "s3://${local.gold_bucket}/analytics/csv/google-trends-interesse-mensal/"
+    input_format  = "org.apache.hadoop.mapred.TextInputFormat"
+    output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
+    compressed    = false
+
+    ser_de_info {
+      name                  = "OpenCSVSerde"
+      serialization_library = "org.apache.hadoop.hive.serde2.OpenCSVSerde"
+
+      parameters = {
+        separatorChar = ","
+        quoteChar     = "\""
+        escapeChar    = "\\"
+      }
+    }
+
+    columns {
+      name = "data"
+      type = "string"
+    }
+    columns {
+      name = "ano"
+      type = "string"
+    }
+    columns {
+      name = "termo"
+      type = "string"
+    }
+    columns {
+      name = "indice_busca"
+      type = "string"
+    }
+    columns {
+      name = "resolucao"
+      type = "string"
+    }
+    columns {
+      name = "geo"
+      type = "string"
+    }
+    columns {
+      name = "parcial"
+      type = "string"
+    }
+  }
+}
+
+resource "aws_glue_catalog_table" "gold_google_trends_interesse_semanal" {
+  name          = "google_trends_interesse_semanal"
+  database_name = aws_glue_catalog_database.gold.name
+  table_type    = "EXTERNAL_TABLE"
+
+  parameters = {
+    classification           = "csv"
+    "skip.header.line.count" = "1"
+  }
+
+  storage_descriptor {
+    location      = "s3://${local.gold_bucket}/analytics/csv/google-trends-interesse-semanal/"
+    input_format  = "org.apache.hadoop.mapred.TextInputFormat"
+    output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
+    compressed    = false
+
+    ser_de_info {
+      name                  = "OpenCSVSerde"
+      serialization_library = "org.apache.hadoop.hive.serde2.OpenCSVSerde"
+
+      parameters = {
+        separatorChar = ","
+        quoteChar     = "\""
+        escapeChar    = "\\"
+      }
+    }
+
+    columns {
+      name = "data"
+      type = "string"
+    }
+    columns {
+      name = "ano"
+      type = "string"
+    }
+    columns {
+      name = "termo"
+      type = "string"
+    }
+    columns {
+      name = "indice_busca"
+      type = "string"
+    }
+    columns {
+      name = "resolucao"
+      type = "string"
+    }
+    columns {
+      name = "geo"
+      type = "string"
+    }
+    columns {
+      name = "parcial"
+      type = "string"
+    }
+  }
+}
+
 resource "aws_glue_catalog_table" "gold_pilates_insights" {
   name          = "pilates_insights"
   database_name = aws_glue_catalog_database.gold.name
@@ -327,7 +443,7 @@ resource "aws_glue_catalog_table" "gold_pilates_insights" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/pilates_insights/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/pilates-insights/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false
@@ -385,7 +501,7 @@ resource "aws_glue_catalog_table" "gold_dashboard_metricas" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/dashboard_metricas/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/dashboard-metricas/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false
@@ -455,7 +571,7 @@ resource "aws_glue_catalog_table" "gold_google_trends_termos_relacionados" {
   }
 
   storage_descriptor {
-    location      = "s3://${local.gold_bucket}/analytics/csv/google_trends_termos_relacionados/"
+    location      = "s3://${local.gold_bucket}/analytics/csv/google-trends-termos-relacionados/"
     input_format  = "org.apache.hadoop.mapred.TextInputFormat"
     output_format = "org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat"
     compressed    = false

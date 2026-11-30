@@ -227,7 +227,16 @@ def _metrics_gold(rows):
             if value is not None:
                 pilates_points.append((year, value))
 
-    latest = max((item for item in parsed if item["ano"] is not None), key=lambda item: item["ano"], default={})
+    def latest_with(field):
+        return max(
+            (item for item in parsed if item["ano"] is not None and item[field] is not None),
+            key=lambda item: item["ano"],
+            default={},
+        )
+
+    latest_activity = latest_with("atividade")
+    latest_home_office = latest_with("home_office")
+    latest_pilates = latest_with("pilates")
     variation = None
     if len(pilates_points) >= 2:
         first_year, first_value = min(pilates_points)
@@ -240,10 +249,10 @@ def _metrics_gold(rows):
             "correlacao_atividade_fisica_pilates": _pearson(pairs_activity),
             "correlacao_home_office_pilates": _pearson(pairs_home_office),
             "correlacao_atividade_fisica_home_office": _pearson(pairs_cross),
-            "ultimo_ano": latest.get("ano", ""),
-            "ultima_prevalencia_atividade_fisica_pct": latest.get("atividade", ""),
-            "ultimo_percentual_home_office": latest.get("home_office", ""),
-            "ultimo_indice_interesse_pilates": latest.get("pilates", ""),
+            "ultimo_ano": latest_pilates.get("ano", ""),
+            "ultima_prevalencia_atividade_fisica_pct": latest_activity.get("atividade", ""),
+            "ultimo_percentual_home_office": latest_home_office.get("home_office", ""),
+            "ultimo_indice_interesse_pilates": latest_pilates.get("pilates", ""),
             "primeiro_ano_pilates": min(pilates_points)[0] if pilates_points else "",
             "variacao_indice_pilates_pct": variation,
             "fonte": "camada gold infra-pilates",
@@ -274,13 +283,31 @@ def lambda_handler(event, context):
             )
             trends_rows = _read_rows(
                 source_bucket,
-                _find_object(source_bucket, source_prefix + "google_trends/interesse-busca", ".csv"),
+                _find_object(
+                    source_bucket,
+                    source_prefix + "google_trends/",
+                    "interesse-busca.csv",
+                ),
                 temp_dir,
                 "silver-trends.csv",
             )
+            weekly_rows = _read_rows(
+                source_bucket,
+                _find_object(
+                    source_bucket,
+                    source_prefix + "google_trends/",
+                    "interesse-semanal.csv",
+                ),
+                temp_dir,
+                "silver-trends-semanal.csv",
+            )
             related_rows = _read_rows(
                 source_bucket,
-                _find_object(source_bucket, source_prefix + "google_trends/termos-relacionados", ".csv"),
+                _find_object(
+                    source_bucket,
+                    source_prefix + "google_trends/",
+                    "termos-relacionados.csv",
+                ),
                 temp_dir,
                 "silver-related.csv",
             )
@@ -295,6 +322,16 @@ def lambda_handler(event, context):
                 ("vigitel-atividade-fisica-por-ano.csv", vigitel_gold, vigitel_fields),
                 ("sidra-home-office-por-ano.csv", sidra_gold, sidra_fields),
                 ("google-trends-interesse-por-ano.csv", trends_gold, trends_fields),
+                (
+                    "google-trends-interesse-mensal.csv",
+                    trends_rows,
+                    ["data", "ano", "termo", "indice_busca", "resolucao", "geo", "parcial"],
+                ),
+                (
+                    "google-trends-interesse-semanal.csv",
+                    weekly_rows,
+                    ["data", "ano", "termo", "indice_busca", "resolucao", "geo", "parcial"],
+                ),
                 ("pilates-insights.csv", insights_gold, insights_fields),
                 ("dashboard-metricas.csv", metrics_gold, metrics_fields),
                 (

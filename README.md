@@ -240,11 +240,11 @@ A stack CloudFormation cria cinco URLs de Lambda publicadas nas saídas
    variável `10443`, sexo total e local de exercício `48059`, e grava
    `sidra/raw/sidra-7236-home-office.json`.
 3. `TrendsIngestFunctionUrl` consulta a API não oficial do Google Trends para
-   `pilates`, `home office` e `atividade física`, com `geo=BR`, e grava os CSVs
-   em `google_trends/raw/`. Se o Google retornar `429`, exporte os CSVs pela
-   interface e faça upload manual para esse mesmo prefixo, mantendo os nomes
-   `google-trends-interesse-por-semana.csv` e
-   `google-trends-termos-relacionados.csv`.
+   `pilates`, `home office` e `atividade física`, com `geo=BR`. A janela longa
+   gera `google-trends-interesse-por-semana.csv` e os termos relacionados; a
+   janela de 5 anos gera `google-trends-interesse-semanal.csv` com resolução
+   `WEEK`. Se o Google retornar `429`, exporte os CSVs pela interface e faça
+   upload manual para `google_trends/raw/` mantendo esses nomes.
 4. `SilverTransformFunctionUrl` recorta o Vigitel para as colunas de perfil e
    atividade física, filtra o SIDRA para o percentual de trabalho no domicílio
    e normaliza o Google Trends. O indicador binário de atividade física no
@@ -252,7 +252,10 @@ A stack CloudFormation cria cinco URLs de Lambda publicadas nas saídas
    `ati_livre_2023 >= 150` de 2023 em diante.
 5. `GoldAggregateFunctionUrl` calcula prevalências ponderadas por ano, médias
    do índice do Google Trends, a tabela combinada e as correlações usadas no
-   dashboard. Os CSVs ficam em `analytics/csv/<tabela>/` no bucket gold.
+   dashboard. Também publica as séries anual, mensal e semanal em
+   `analytics/csv/<tabela>/` no bucket gold. Os KPIs das dashboards usam os
+   valores recalculados no Athena; os números diferentes do documento original
+   vêm de janelas antigas do Trends e do Vigitel, não de uma nova conclusão.
 
 O GitHub Actions executa essa sequência uma vez após o `sam deploy` do job
 `data-lake`. Depois disso, regras do EventBridge atualizam o pipeline toda
