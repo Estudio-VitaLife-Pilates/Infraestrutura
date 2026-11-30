@@ -41,8 +41,11 @@ def _timeline_rows(payload, keywords, geo, resolution, partial_default=False):
             if index >= len(values):
                 continue
             partial = partial_default
-            if index < len(partials):
-                partial = str(partials[index]).lower() == "true"
+            if isinstance(partials, list):
+                if index < len(partials):
+                    partial = str(partials[index]).lower() == "true"
+            elif partials is not None:
+                partial = str(partials).lower() == "true"
             rows.append(
                 {
                     "data": date,
@@ -146,6 +149,52 @@ def lambda_handler(event, context):
         for widget in related_widgets:
             related_rows.extend(_related_rows(widget, geo))
 
+        weekly_rows = []
+        weekly_warning = None
+        try:
+            weekly_timeframe = env("WEEKLY_TIMEFRAME", "today 5-y")
+            weekly_request = {
+                "comparisonItem": [
+                    {"keyword": keyword, "geo": geo, "time": weekly_timeframe}
+                    for keyword in keywords
+                ],
+                "category": int(env("CATEGORY", "0")),
+                "property": env("PROPERTY", ""),
+            }
+            weekly_explore = get_json(
+                EXPLORE_URL,
+                params={"hl": hl, "tz": tz, "req": json.dumps(weekly_request, ensure_ascii=False)},
+                trim=4,
+                method="POST",
+                timeout=60,
+            )
+            weekly_widget = next(
+                (
+                    widget
+                    for widget in weekly_explore.get("widgets", [])
+                    if widget.get("id") == "TIMESERIES"
+                ),
+                None,
+            )
+            if not weekly_widget:
+                raise ValueError("Google Trends não retornou TIMESERIES semanal.")
+            weekly_resolution = env("WEEKLY_RESOLUTION") or weekly_widget.get("request", {}).get(
+                "resolution", "WEEK"
+            )
+            weekly_params = {
+                "req": json.dumps(weekly_widget["request"], ensure_ascii=False),
+                "token": weekly_widget["token"],
+                "tz": tz,
+            }
+            weekly_payload = get_json(
+                MULTILINE_URL, params=weekly_params, trim=5, timeout=60
+            )
+            weekly_rows = _timeline_rows(
+                weekly_payload, keywords, geo, weekly_resolution, partial_default=True
+            )
+        except Exception as weekly_error:
+            weekly_warning = str(weekly_error)
+
         with tempfile.TemporaryDirectory() as temp_dir:
             timeline_path = os.path.join(temp_dir, "google-trends-interesse-por-semana.csv")
             _write_csv(
@@ -159,6 +208,20 @@ def lambda_handler(event, context):
                 prefix + "raw/google-trends-interesse-por-semana.csv",
             )
 
+            weekly_key = None
+            if weekly_rows:
+                weekly_path = os.path.join(temp_dir, "google-trends-interesse-semanal.csv")
+                _write_csv(
+                    weekly_rows,
+                    ["data", "ano", "termo", "indice_busca", "resolucao", "geo", "parcial"],
+                    weekly_path,
+                )
+                weekly_key = upload_file(
+                    weekly_path,
+                    bucket,
+                    prefix + "raw/google-trends-interesse-semanal.csv",
+                )
+
             related_path = os.path.join(temp_dir, "google-trends-termos-relacionados.csv")
             _write_csv(
                 related_rows,
@@ -171,9 +234,17 @@ def lambda_handler(event, context):
                 prefix + "raw/google-trends-termos-relacionados.csv",
             )
 
+        weekly_message = (
+            f"semanal={len(weekly_rows)} pontos em {weekly_key}"
+            if weekly_key
+            else f"semanal não coletada: {weekly_warning}"
+        )
         return {
             "statusCode": 200,
-            "body": f"Coletados {len(timeline_rows)} pontos e {len(related_rows)} termos: {timeline_key}, {related_key}.",
+            "body": (
+                f"Coletados {len(timeline_rows)} pontos e {len(related_rows)} termos: "
+                f"{timeline_key}, {related_key}. {weekly_message}."
+            ),
         }
 
     except Exception as error:

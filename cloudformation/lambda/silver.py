@@ -150,7 +150,9 @@ def _sidra_silver(source_bucket, source_key, target_bucket, target_prefix):
         return key, len(rows)
 
 
-def _trends_timeline_silver(source_bucket, source_key, target_bucket, target_prefix):
+def _trends_timeline_silver(
+    source_bucket, source_key, target_bucket, target_prefix, output_name="interesse-busca.csv"
+):
     fieldnames = ["data", "ano", "termo", "indice_busca", "resolucao", "geo", "parcial"]
     with tempfile.TemporaryDirectory() as temp_dir:
         local_path = download_object(source_bucket, source_key, os.path.join(temp_dir, "trends.csv"))
@@ -201,7 +203,7 @@ def _trends_timeline_silver(source_bucket, source_key, target_bucket, target_pre
         key = upload_file(
             output_path,
             target_bucket,
-            target_prefix + "google_trends/interesse-busca.csv",
+            target_prefix + "google_trends/" + output_name,
         )
         return key, len(rows)
 
@@ -265,6 +267,21 @@ def lambda_handler(event, context):
                 results.append({"fonte": "google_trends", "objeto": output_key, "linhas": count})
             else:
                 skipped.append("google_trends")
+
+            weekly_key = _find_object(
+                source_bucket, source_prefix + "google_trends/raw/", "-interesse-semanal.csv"
+            )
+            if weekly_key:
+                output_key, count = _trends_timeline_silver(
+                    source_bucket,
+                    weekly_key,
+                    target_bucket,
+                    target_prefix,
+                    output_name="interesse-semanal.csv",
+                )
+                results.append({"fonte": "google_trends_semanal", "objeto": output_key, "linhas": count})
+            else:
+                skipped.append("google_trends_semanal")
 
             related_key = _find_object(
                 source_bucket, source_prefix + "google_trends/raw/", "-termos-relacionados.csv"

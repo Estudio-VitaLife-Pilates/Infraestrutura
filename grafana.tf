@@ -2,23 +2,16 @@ locals {
   grafana_config_hash = sha256(join("", [
     file("${path.module}/grafana/provisioning/datasources/athena.yml"),
     file("${path.module}/grafana/provisioning/dashboards/dashboards.yml"),
-    file("${path.module}/grafana/dashboards/pilates-insights.json"),
+    file("${path.module}/grafana/dashboards/pilates-home-office.json"),
+    file("${path.module}/grafana/dashboards/pilates-atividade-fisica.json"),
   ]))
 
   grafana_user_data = <<-EOT
     #!/bin/bash
     set -euxo pipefail
 
-    if command -v dnf >/dev/null 2>&1; then
-      dnf install -y docker awscli || true
-    else
-      yum install -y docker awscli || true
-    fi
-
-    if ! command -v aws >/dev/null 2>&1; then
-      python3 -m pip install --user awscli
-      export PATH="$HOME/.local/bin:$PATH"
-    fi
+    apt-get update
+    apt-get install -y docker.io awscli curl
 
     systemctl enable --now docker
 
@@ -29,7 +22,8 @@ locals {
 
     aws s3 cp s3://${local.gold_bucket}/grafana/provisioning/datasources/athena.yml /etc/grafana/provisioning/datasources/athena.yml
     aws s3 cp s3://${local.gold_bucket}/grafana/provisioning/dashboards/dashboards.yml /etc/grafana/provisioning/dashboards/dashboards.yml
-    aws s3 cp s3://${local.gold_bucket}/grafana/dashboards/pilates-insights.json /var/lib/grafana/dashboards/pilates-insights.json
+    aws s3 cp s3://${local.gold_bucket}/grafana/dashboards/pilates-home-office.json /var/lib/grafana/dashboards/pilates-home-office.json
+    aws s3 cp s3://${local.gold_bucket}/grafana/dashboards/pilates-atividade-fisica.json /var/lib/grafana/dashboards/pilates-atividade-fisica.json
 
     docker pull grafana/grafana:latest
     docker rm -f grafana-pilates || true
@@ -71,10 +65,17 @@ resource "aws_s3_object" "grafana_dashboards_provider" {
   content_type = "text/yaml"
 }
 
-resource "aws_s3_object" "grafana_dashboard" {
+resource "aws_s3_object" "grafana_dashboard_home_office" {
   bucket       = local.gold_bucket
-  key          = "grafana/dashboards/pilates-insights.json"
-  source       = "${path.module}/grafana/dashboards/pilates-insights.json"
+  key          = "grafana/dashboards/pilates-home-office.json"
+  source       = "${path.module}/grafana/dashboards/pilates-home-office.json"
+  content_type = "application/json"
+}
+
+resource "aws_s3_object" "grafana_dashboard_atividade_fisica" {
+  bucket       = local.gold_bucket
+  key          = "grafana/dashboards/pilates-atividade-fisica.json"
+  source       = "${path.module}/grafana/dashboards/pilates-atividade-fisica.json"
   content_type = "application/json"
 }
 
@@ -134,6 +135,7 @@ resource "aws_instance" "grafana" {
   depends_on = [
     aws_s3_object.grafana_datasource,
     aws_s3_object.grafana_dashboards_provider,
-    aws_s3_object.grafana_dashboard,
+    aws_s3_object.grafana_dashboard_home_office,
+    aws_s3_object.grafana_dashboard_atividade_fisica,
   ]
 }

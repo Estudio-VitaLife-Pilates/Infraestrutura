@@ -125,7 +125,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 0,
-          "rawSQL": "SELECT cast(parse_datetime(concat(ano, '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       CAST(indice_interesse_pilates AS double) AS \"Interesse pilates (0-100)\",\n       CAST(percentual_atividade_fisica AS double) AS \"Atividade fisica no lazer (%)\"\nFROM infra_pilates_gold.pilates_insights\nWHERE indice_interesse_pilates IS NOT NULL\n  AND percentual_atividade_fisica IS NOT NULL\nORDER BY time",
+          "rawSQL": "SELECT cast(parse_datetime(concat(ano, '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       TRY_CAST(indice_interesse_pilates AS double) AS \"Interesse pilates (0-100)\",\n       TRY_CAST(percentual_atividade_fisica AS double) AS \"Atividade fisica no lazer (%)\"\nFROM infra_pilates_gold.pilates_insights\nWHERE TRIM(indice_interesse_pilates) <> ''\n  AND TRIM(percentual_atividade_fisica) <> ''\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -215,7 +215,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 0,
-          "rawSQL": "SELECT cast(parse_datetime(concat(ano, '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       CAST(indice_interesse_pilates AS double) AS \"Interesse pilates (0-100)\",\n       CAST(percentual_home_office AS double) AS \"Home office (%)\"\nFROM infra_pilates_gold.pilates_insights\nWHERE indice_interesse_pilates IS NOT NULL\n  AND percentual_home_office IS NOT NULL\nORDER BY time",
+          "rawSQL": "SELECT cast(parse_datetime(concat(ano, '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       TRY_CAST(indice_interesse_pilates AS double) AS \"Interesse pilates (0-100)\",\n       TRY_CAST(percentual_home_office AS double) AS \"Home office (%)\"\nFROM infra_pilates_gold.pilates_insights\nWHERE TRIM(indice_interesse_pilates) <> ''\n  AND TRIM(percentual_home_office) <> ''\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -288,7 +288,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 1,
-          "rawSQL": "SELECT CAST(correlacao_atividade_fisica_pilates AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
+          "rawSQL": "SELECT TRY_CAST(correlacao_atividade_fisica_pilates AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
           "refId": "A"
         }
       ],
@@ -361,7 +361,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 1,
-          "rawSQL": "SELECT CAST(correlacao_home_office_pilates AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
+          "rawSQL": "SELECT TRY_CAST(correlacao_home_office_pilates AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
           "refId": "A"
         }
       ],
@@ -430,7 +430,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 1,
-          "rawSQL": "SELECT CAST(variacao_indice_pilates_pct AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
+          "rawSQL": "SELECT TRY_CAST(variacao_indice_pilates_pct AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
           "refId": "A"
         }
       ],
@@ -495,7 +495,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 1,
-          "rawSQL": "SELECT CAST(ultima_prevalencia_atividade_fisica_pct AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
+          "rawSQL": "SELECT TRY_CAST(ultima_prevalencia_atividade_fisica_pct AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
           "refId": "A"
         }
       ],
@@ -561,7 +561,7 @@
             "resultReuseMaxAgeInMinutes": 60
           },
           "format": 1,
-          "rawSQL": "SELECT ano,\n       CAST(percentual_atividade_fisica AS double) AS atividade_fisica_pct,\n       CAST(percentual_home_office AS double) AS home_office_pct,\n       CAST(indice_interesse_pilates AS double) AS interesse_pilates,\n       CAST(indice_interesse_home_office AS double) AS interesse_home_office,\n       CAST(indice_interesse_atividade_fisica AS double) AS interesse_atividade_fisica\nFROM infra_pilates_gold.pilates_insights\nORDER BY CAST(ano AS int)",
+          "rawSQL": "SELECT ano,\n       TRY_CAST(percentual_atividade_fisica AS double) AS atividade_fisica_pct,\n       TRY_CAST(percentual_home_office AS double) AS home_office_pct,\n       TRY_CAST(indice_interesse_pilates AS double) AS interesse_pilates,\n       TRY_CAST(indice_interesse_home_office AS double) AS interesse_home_office,\n       TRY_CAST(indice_interesse_atividade_fisica AS double) AS interesse_atividade_fisica\nFROM infra_pilates_gold.pilates_insights\nORDER BY TRY_CAST(ano AS int)",
           "refId": "A"
         }
       ],
