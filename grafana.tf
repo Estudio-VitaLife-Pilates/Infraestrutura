@@ -10,9 +10,14 @@ locals {
     set -euxo pipefail
 
     if command -v dnf >/dev/null 2>&1; then
-      dnf install -y docker awscli
+      dnf install -y docker awscli || true
     else
-      yum install -y docker awscli
+      yum install -y docker awscli || true
+    fi
+
+    if ! command -v aws >/dev/null 2>&1; then
+      python3 -m pip install --user awscli
+      export PATH="$HOME/.local/bin:$PATH"
     fi
 
     systemctl enable --now docker
@@ -35,6 +40,20 @@ locals {
       -v /etc/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro \
       -v /var/lib/grafana/dashboards:/var/lib/grafana/dashboards:ro \
       grafana/grafana:latest
+
+    for attempt in $(seq 1 30); do
+      if curl -fsS http://localhost:3000/api/health >/tmp/grafana-health.json 2>/tmp/grafana-health.err; then
+        cat /tmp/grafana-health.json
+        break
+      fi
+      sleep 10
+    done
+
+    if ! curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then
+      echo "Grafana nao respondeu em http://localhost:3000/api/health"
+      docker ps -a
+      docker logs grafana-pilates --tail 200 || true
+    fi
   EOT
 }
 
