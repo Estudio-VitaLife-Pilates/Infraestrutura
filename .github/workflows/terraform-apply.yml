@@ -1,4 +1,4 @@
-name: Terraform infrastructure
+﻿name: Terraform infrastructure
 
 on:
   push:
@@ -76,8 +76,10 @@ jobs:
 
           invoke datainjector_bronze
           invoke sidra_bronze
+          bucket=infra-pilates-bronze-$(aws sts get-caller-identity --query Account --output text)
           if ! invoke google_trends_bronze; then
-            echo "::warning::Google Trends falhou; os CSVs podem ser enviados manualmente para google_trends/raw/."
+            echo "::warning::Google Trends falhou; aplicando seed CSV do repositorio."
+            aws s3 cp cloudformation/seed/google_trends/ s3://$bucket/google_trends/raw/ --recursive --exclude "*" --include "*.csv"
           fi
           invoke datatransform_silver
           invoke dataaggregate_gold
@@ -225,16 +227,17 @@ jobs:
             echo "## Outputs Terraform"
             echo
             terraform output -json > /tmp/tf-outputs.json
-            jq -r 'to_entries[] | "- **\(.key)** — \(.value.description // ""): \(.value.value | tostring)"' /tmp/tf-outputs.json
+            jq -r 'to_entries[] | "- **\(.key)** â€” \(.value.description // ""): \(.value.value | tostring)"' /tmp/tf-outputs.json
             echo
-            echo "## Outputs CloudFormation — data lake"
+            echo "## Outputs CloudFormation â€” data lake"
             echo
             aws cloudformation describe-stacks \
               --stack-name infra-pilates-data-lake \
               --region us-east-1 \
               --query "Stacks[0].Outputs[]" \
               --output json > /tmp/cf-outputs.json
-            jq -r '.[] | "- **\(.OutputKey)** — \(.Description // ""): \(.OutputValue)"' /tmp/cf-outputs.json
+            jq -r '.[] | "- **\(.OutputKey)** â€” \(.Description // ""): \(.OutputValue)"' /tmp/cf-outputs.json
           } | tee "$resumo"
 
           cat "$resumo" >> "$GITHUB_STEP_SUMMARY"
+
