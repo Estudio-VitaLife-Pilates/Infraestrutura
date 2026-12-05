@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: "2010-09-09"
+﻿AWSTemplateFormatVersion: "2010-09-09"
 Description: Buckets bronze, silver e gold e Lambda para upload na camada bronze.
 Transform: AWS::Serverless-2016-10-31
 
@@ -150,8 +150,8 @@ Resources:
           GEO: BR
           LANG: pt-BR
           TZ: "0"
-          TIMEFRAME: 2011-01-01 2026-11-29
-          KEYWORDS: pilates,home office,atividade física
+          TIMEFRAME: all
+          KEYWORDS: pilates,home office,atividade fÃ­sica
           RESOLUTION: WEEK
 
   TrendsIngestFunctionUrl:
@@ -317,7 +317,7 @@ Resources:
   RefreshSilverRule:
     Type: AWS::Events::Rule
     Properties:
-      Description: Reconstrói a camada silver semanalmente apos as ingests
+      Description: ReconstrÃ³i a camada silver semanalmente apos as ingests
       ScheduleExpression: cron(0 3 ? * MON *)
       State: ENABLED
       Targets:
