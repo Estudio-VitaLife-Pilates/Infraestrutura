@@ -58,17 +58,19 @@ jobs:
               --function-name "$fn" \
               --payload '{}' \
               --cli-binary-format raw-in-base64-out \
-              --query StatusCode \
-              --output text \
-              "/tmp/$fn.json" > "/tmp/$fn.status"
+              --output json \
+              "/tmp/$fn.json" > "/tmp/$fn.meta.json"
             local status
-            status="$(cat "/tmp/$fn.status")"
+            status="$(jq -r '.StatusCode // empty' "/tmp/$fn.meta.json")"
+            local funcerr
+            funcerr="$(jq -r '.FunctionError // empty' "/tmp/$fn.meta.json")"
             echo "$fn -> HTTP $status"
             if [ "$status" != "200" ]; then
               cat "/tmp/$fn.json"
               return 1
             fi
-            if jq -e 'has("FunctionError") and .FunctionError != null' "/tmp/$fn.json" >/dev/null; then
+            if [ -n "$funcerr" ]; then
+              echo "$fn -> FunctionError: $funcerr"
               cat "/tmp/$fn.json"
               return 1
             fi
@@ -82,9 +84,20 @@ jobs:
           invoke datainjector_bronze
           invoke sidra_bronze
           bucket=infra-pilates-bronze-$(aws sts get-caller-identity --query Account --output text)
+          trends_ok=true
           if ! invoke google_trends_bronze; then
+            trends_ok=false
             echo "::warning::Google Trends falhou; aplicando seed CSV do repositorio."
-            aws s3 cp cloudformation/seed/google_trends/ s3://$bucket/google_trends/raw/ --recursive --exclude "*" --include "*.csv"
+          fi
+          csv_count=$(aws s3 ls "s3://$bucket/google_trends/raw/" --recursive 2>/dev/null | grep -c '\.csv$' || true)
+          if [ "$trends_ok" != "true" ] || [ "${csv_count:-0}" -eq 0 ]; then
+            echo "Aplicando seed CSV do repositorio em google_trends/raw/."
+            aws s3 cp cloudformation/seed/google_trends/ "s3://$bucket/google_trends/raw/" --recursive --exclude "*" --include "*.csv"
+          fi
+          csv_count=$(aws s3 ls "s3://$bucket/google_trends/raw/" --recursive 2>/dev/null | grep -c '\.csv$' || true)
+          if [ "${csv_count:-0}" -eq 0 ]; then
+            echo "Seed de Google Trends nao encontrado no bucket; falhando para evitar gold sem dados."
+            exit 1
           fi
           invoke datatransform_silver
           invoke dataaggregate_gold
