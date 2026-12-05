@@ -247,8 +247,5 @@ def lambda_handler(event, context):
             ),
         }
 
-    except Exception as error:
-        return {
-            "statusCode": 500,
-            "body": str(error),
-        }
+    except Exception:
+        raise

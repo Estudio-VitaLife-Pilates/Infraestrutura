@@ -72,6 +72,11 @@ jobs:
               cat "/tmp/$fn.json"
               return 1
             fi
+            if jq -e 'if type=="object" and has("statusCode") then ((.statusCode|tostring) != "200") else false end' "/tmp/$fn.json" >/dev/null 2>&1; then
+              echo "$fn retornou erro no payload"
+              cat "/tmp/$fn.json"
+              return 1
+            fi
           }
 
           invoke datainjector_bronze
