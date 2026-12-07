@@ -1,0 +1,122 @@
+name: Popular banco MySQL (manual)
+
+# Roda somente pelo botao "Run workflow".
+# ATENCAO: mysql/seed_demo.sql APAGA os dados das tabelas antes de inserir os de demonstracao.
+# Antes de rodar, o backend precisa ter subido ao menos uma vez (e ele quem cria as tabelas).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Mesmo grupo do Terraform: o seed nao roda enquanto a infraestrutura esta sendo alterada.
+concurrency:
+  group: terraform-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  seed-database:
+    name: Popular banco MySQL
+    runs-on: ubuntu-latest
+    environment: seed-database
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SECRET_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Enviar seed_demo.sql para S3 e executar na InstanciaBD-01 via SSM
+        run: |
+          set -euo pipefail
+
+          account_id=$(aws sts get-caller-identity --query Account --output text)
+          bucket="infra-pilates-bronze-${account_id}"
+          s3_key="mysql/seed_demo.sql"
+
+          echo "Enviando mysql/seed_demo.sql para s3://${bucket}/${s3_key}..."
+          aws s3 cp --no-progress mysql/seed_demo.sql "s3://${bucket}/${s3_key}"
+
+          instance_id=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=InstanciaBD-01" "Name=instance-state-name,Values=running" \
+            --query "Reservations[0].Instances[0].InstanceId" \
+            --output text)
+
+          if [ -z "$instance_id" ] || [ "$instance_id" = "None" ]; then
+            echo "InstanciaBD-01 nao encontrada em estado running."
+            exit 1
+          fi
+          echo "InstanciaBD-01: $instance_id"
+
+          echo "Aguardando agente SSM ficar Online..."
+          for attempt in $(seq 1 30); do
+            ping_status=$(aws ssm describe-instance-information \
+              --filters "Key=InstanceIds,Values=${instance_id}" \
+              --query "InstanceInformationList[0].PingStatus" \
+              --output text 2>/dev/null || echo "None")
+            if [ "$ping_status" = "Online" ]; then
+              echo "SSM Online."
+              break
+            fi
+            sleep 10
+          done
+
+          if [ "$ping_status" != "Online" ]; then
+            echo "SSM nao ficou Online a tempo (status: $ping_status)."
+            exit 1
+          fi
+
+          cat > /tmp/ssm-seed.json <<EOF
+          {
+            "commands": [
+              "set -euo pipefail",
+              "command -v aws >/dev/null 2>&1 || { echo 'ERRO: o AWS CLI ainda nao esta instalado na InstanciaBD-01. Aguarde a configuracao da maquina terminar e rode de novo.' >&2; exit 1; }",
+              "docker exec pilates-mysql mysql -uroot -proot -e 'SELECT 1' >/dev/null 2>&1 || { echo 'ERRO: o MySQL (container pilates-mysql) nao esta respondendo na InstanciaBD-01.' >&2; exit 1; }",
+              "docker exec pilates-mysql mysql -uroot -proot -e 'SELECT 1 FROM pilates.aula_aluno LIMIT 1' >/dev/null 2>&1 || { echo 'ERRO: as tabelas ainda nao existem. Rode o deploy do BackEnd (ele cria as tabelas) e depois este workflow.' >&2; exit 1; }",
+              "aws s3 cp --no-progress s3://${bucket}/${s3_key} /tmp/seed_demo.sql",
+              "docker exec -i pilates-mysql mysql -uroot -proot pilates < /tmp/seed_demo.sql",
+              "rm -f /tmp/seed_demo.sql",
+              "docker exec pilates-mysql mysql -uroot -proot -e 'SELECT COUNT(*) AS usuarios FROM pilates.usuario; SELECT COUNT(*) AS alunos FROM pilates.aluno; SELECT COUNT(*) AS aluno_plano FROM pilates.aluno_plano;'"
+            ]
+          }
+          EOF
+
+          cmd_id=$(aws ssm send-command \
+            --instance-ids "$instance_id" \
+            --document-name "AWS-RunShellScript" \
+            --parameters file:///tmp/ssm-seed.json \
+            --timeout-seconds 600 \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "SSM CommandId: $cmd_id"
+
+          status="InProgress"
+          for attempt in $(seq 1 60); do
+            status=$(aws ssm get-command-invocation \
+              --command-id "$cmd_id" \
+              --instance-id "$instance_id" \
+              --query "Status" \
+              --output text 2>/dev/null || echo "Pending")
+            if [ "$status" = "Success" ] || [ "$status" = "Failed" ] || [ "$status" = "Cancelled" ] || [ "$status" = "TimedOut" ]; then
+              break
+            fi
+            sleep 10
+          done
+
+          aws ssm get-command-invocation \
+            --command-id "$cmd_id" \
+            --instance-id "$instance_id" \
+            --query "{Status:Status,StdOut:StandardOutputContent,StdErr:StandardErrorContent}"
+
+          if [ "$status" != "Success" ]; then
+            echo "Falha ao executar seed_demo.sql via SSM (status: $status)."
+            exit 1
+          fi
