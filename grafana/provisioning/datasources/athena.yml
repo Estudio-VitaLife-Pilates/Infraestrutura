@@ -19,7 +19,7 @@ datasources:
     type: mysql
     access: proxy
     editable: false
-    url: 10.0.2.16:3306
+    url: ${database_host}:3306
     user: root
     secureJsonData:
       password: root

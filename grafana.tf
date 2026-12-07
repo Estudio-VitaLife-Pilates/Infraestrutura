@@ -1,6 +1,11 @@
 locals {
+  # O IP do banco muda a cada recriacao da infraestrutura, entao entra aqui e nao fixo no arquivo.
+  grafana_datasources = templatefile("${path.module}/grafana/provisioning/datasources/athena.yml", {
+    database_host = aws_instance.instancia_bd.private_ip
+  })
+
   grafana_config_hash = sha256(join("", [
-    file("${path.module}/grafana/provisioning/datasources/athena.yml"),
+    local.grafana_datasources,
     file("${path.module}/grafana/provisioning/dashboards/dashboards.yml"),
     file("${path.module}/grafana/dashboards/pilates-home-office.json"),
   ]))
@@ -53,7 +58,7 @@ locals {
 resource "aws_s3_object" "grafana_datasource" {
   bucket       = local.gold_bucket
   key          = "grafana/provisioning/datasources/athena.yml"
-  source       = "${path.module}/grafana/provisioning/datasources/athena.yml"
+  content      = local.grafana_datasources
   content_type = "text/yaml"
 }
 
@@ -68,6 +73,7 @@ resource "aws_s3_object" "grafana_dashboard_home_office" {
   bucket       = local.gold_bucket
   key          = "grafana/dashboards/pilates-home-office.json"
   source       = "${path.module}/grafana/dashboards/pilates-home-office.json"
+  source_hash  = filemd5("${path.module}/grafana/dashboards/pilates-home-office.json")
   content_type = "application/json"
 }
 
