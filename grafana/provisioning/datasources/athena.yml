@@ -13,3 +13,18 @@ datasources:
       catalog: AwsDataCatalog
       database: infra_pilates_gold
       workgroup: infra-pilates-analytics
+
+  - name: MySQL Pilates
+    uid: pilates-mysql
+    type: mysql
+    access: proxy
+    editable: false
+    url: 10.0.2.16:3306
+    user: root
+    secureJsonData:
+      password: root
+    jsonData:
+      database: pilates
+      maxOpenConns: 10
+      maxIdleConns: 10
+      connMaxLifetime: 14400
