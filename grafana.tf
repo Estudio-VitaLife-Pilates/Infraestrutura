@@ -3,7 +3,6 @@ locals {
     file("${path.module}/grafana/provisioning/datasources/athena.yml"),
     file("${path.module}/grafana/provisioning/dashboards/dashboards.yml"),
     file("${path.module}/grafana/dashboards/pilates-home-office.json"),
-    file("${path.module}/grafana/dashboards/pilates-atividade-fisica.json"),
   ]))
 
   grafana_user_data = <<-EOT
@@ -22,8 +21,8 @@ locals {
 
     aws s3 cp s3://${local.gold_bucket}/grafana/provisioning/datasources/athena.yml /etc/grafana/provisioning/datasources/athena.yml
     aws s3 cp s3://${local.gold_bucket}/grafana/provisioning/dashboards/dashboards.yml /etc/grafana/provisioning/dashboards/dashboards.yml
+    rm -f /var/lib/grafana/dashboards/pilates-atividade-fisica.json
     aws s3 cp s3://${local.gold_bucket}/grafana/dashboards/pilates-home-office.json /var/lib/grafana/dashboards/pilates-home-office.json
-    aws s3 cp s3://${local.gold_bucket}/grafana/dashboards/pilates-atividade-fisica.json /var/lib/grafana/dashboards/pilates-atividade-fisica.json
 
     docker pull grafana/grafana:latest
     docker rm -f grafana-pilates || true
@@ -69,13 +68,6 @@ resource "aws_s3_object" "grafana_dashboard_home_office" {
   bucket       = local.gold_bucket
   key          = "grafana/dashboards/pilates-home-office.json"
   source       = "${path.module}/grafana/dashboards/pilates-home-office.json"
-  content_type = "application/json"
-}
-
-resource "aws_s3_object" "grafana_dashboard_atividade_fisica" {
-  bucket       = local.gold_bucket
-  key          = "grafana/dashboards/pilates-atividade-fisica.json"
-  source       = "${path.module}/grafana/dashboards/pilates-atividade-fisica.json"
   content_type = "application/json"
 }
 
@@ -136,6 +128,5 @@ resource "aws_instance" "grafana" {
     aws_s3_object.grafana_datasource,
     aws_s3_object.grafana_dashboards_provider,
     aws_s3_object.grafana_dashboard_home_office,
-    aws_s3_object.grafana_dashboard_atividade_fisica,
   ]
 }

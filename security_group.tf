@@ -137,6 +137,14 @@ resource "aws_security_group" "sg_bd" {
     security_groups = [aws_security_group.sg_app.id]
   }
 
+  ingress {
+    description     = "MySQL a partir do Grafana"
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [aws_security_group.sg_grafana.id]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0

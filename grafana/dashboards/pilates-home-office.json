@@ -4,13 +4,37 @@
       "type": "grafana",
       "id": "grafana",
       "name": "Grafana",
-      "version": "11.1.3"
+      "version": "10.4.0"
     },
     {
       "type": "datasource",
       "id": "grafana-athena-datasource",
-      "name": "Amazon Athena",
-      "version": "2.0.0"
+      "name": "Athena",
+      "version": "1.0.0"
+    },
+    {
+      "type": "datasource",
+      "id": "mysql",
+      "name": "MySQL",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Time series",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "text",
+      "name": "Text",
+      "version": ""
     }
   ],
   "annotations": {
@@ -25,54 +49,47 @@
         "hide": true,
         "iconColor": "rgba(0, 211, 255, 1)",
         "name": "Annotations & Alerts",
-        "target": {
-          "limit": 100,
-          "matchAny": false,
-          "tags": [],
-          "type": "dashboard"
-        },
         "type": "dashboard"
       }
     ]
   },
-  "description": "Home office e procura por Pilates: séries observadas, correlação calculada e limites de interpretação",
+  "description": "Comparação mensal (últimos 3 anos) entre interesse de busca por Pilates (Google Trends) e dados do estúdio (MySQL), com contexto macro externo (VIGITEL) e termos relacionados. Correlação observada, não causal.",
   "editable": true,
   "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
+  "graphTooltip": 0,
   "id": null,
   "links": [],
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": [
+    "pilates"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-3y",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Pilates - Interesse x Aulas",
+  "uid": "pilates-home-office",
+  "version": 1,
+  "weekStart": "",
   "panels": [
-    {
-      "gridPos": {
-        "h": 4,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "id": 1,
-      "options": {
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        },
-        "content": "**Perguntas respondidas nesta dash**\n\n\"Como a proporção de pessoas que trabalham em home office pode influenciar a procura por aulas de Pilates?\"\n\n**Fontes reais usadas:** IBGE/SIDRA tabela 7236 (home office), Google Trends Brasil (interesse de busca 0 a 100) e camada gold do data lake. Correlação é associação observada, não causalidade.",
-        "mode": "markdown"
-      },
-      "title": "Pergunta, fontes e limite de leitura",
-      "type": "text"
-    },
     {
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "pilates-athena"
       },
+      "description": "Índice médio de interesse por Pilates no último mês disponível (Google Trends, BR).",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "fixedColor": "#5794F2",
+            "mode": "fixed"
           },
-          "decimals": 2,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -83,20 +100,21 @@
               }
             ]
           },
-          "unit": "none"
+          "unit": "none",
+          "decimals": 1
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 5,
-        "w": 6,
+        "h": 4,
+        "w": 8,
         "x": 0,
-        "y": 4
+        "y": 0
       },
-      "id": 2,
+      "id": 22,
       "options": {
         "colorMode": "value",
-        "graphMode": "none",
+        "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -106,103 +124,42 @@
           "fields": "",
           "values": false
         },
-        "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
       },
       "targets": [
         {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
           },
           "format": 1,
-          "rawSQL": "SELECT TRY_CAST(correlacao_home_office_pilates AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
-          "refId": "A"
+          "rawSQL": "SELECT date_trunc('month', date_parse(data,'%Y-%m-%d')) AS time,\n  AVG(TRY_CAST(NULLIF(TRIM(CAST(indice_busca AS VARCHAR)),'') AS DOUBLE)) AS \"Interesse (Google)\"\nFROM infra_pilates_gold.google_trends_interesse_mensal\nWHERE lower(termo)='pilates'\nGROUP BY 1\nORDER BY 1",
+          "refId": "A",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false,
+            "resultReuseMaxAgeInMinutes": 60
+          }
         }
       ],
-      "title": "Correlação home office x interesse por Pilates",
+      "title": "Interesse Pilates (último mês, tendência)",
       "type": "stat"
     },
     {
       "datasource": {
-        "type": "grafana-athena-datasource",
-        "uid": "pilates-athena"
+        "type": "mysql",
+        "uid": "pilates-mysql"
       },
+      "description": "Novos alunos com plano iniciado por mês (captação).",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
+            "fixedColor": "#73BF69",
+            "mode": "fixed"
           },
-          "decimals": 1,
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
-          },
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 6,
-        "y": 4
-      },
-      "id": 3,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "targets": [
-        {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
-          },
-          "format": 1,
-          "rawSQL": "SELECT TRY_CAST(ultimo_percentual_home_office AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
-          "refId": "A"
-        }
-      ],
-      "title": "Último percentual de home office disponível",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "type": "grafana-athena-datasource",
-        "uid": "pilates-athena"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -213,20 +170,20 @@
               }
             ]
           },
-          "unit": "percent"
+          "unit": "none"
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 12,
-        "y": 4
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 0
       },
-      "id": 4,
+      "id": 23,
       "options": {
         "colorMode": "value",
-        "graphMode": "none",
+        "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -236,59 +193,114 @@
           "fields": "",
           "values": false
         },
-        "showPercentChange": false,
         "textMode": "auto",
         "wideLayout": true
       },
       "targets": [
         {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
+          "datasource": {
+            "type": "mysql",
+            "uid": "pilates-mysql"
           },
-          "format": 1,
-          "rawSQL": "SELECT TRY_CAST(variacao_indice_pilates_pct AS double) AS value\nFROM infra_pilates_gold.dashboard_metricas",
+          "format": "time_series",
+          "rawSql": "SELECT UNIX_TIMESTAMP(DATE_FORMAT(data_inicio,'%Y-%m-01')) AS time_sec,\n  COUNT(DISTINCT aluno_id) AS value\nFROM aluno_plano\nGROUP BY 1\nORDER BY 1",
           "refId": "A"
         }
       ],
-      "title": "Variação do interesse por Pilates no período",
+      "title": "Captação: novos alunos com plano (tendência)",
       "type": "stat"
     },
     {
       "datasource": {
-        "type": "grafana-athena-datasource",
-        "uid": "pilates-athena"
+        "type": "mysql",
+        "uid": "pilates-mysql"
       },
+      "description": "Saldo da base no último mês: planos iniciados − planos encerrados (aluno_plano). Positivo = expansão; negativo = contração da base.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
-          "decimals": 0,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           },
-          "unit": "short"
+          "unit": "none"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "saldo_base"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Saldo da base (mês)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "planos_iniciados"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Planos iniciados"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "planos_encerrados"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Planos encerrados"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2495C",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 18,
-        "y": 4
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 0
       },
-      "id": 5,
+      "id": 27,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -301,31 +313,27 @@
           "fields": "",
           "values": false
         },
-        "showPercentChange": false,
-        "textMode": "auto",
+        "textMode": "value_and_name",
         "wideLayout": true
       },
       "targets": [
         {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
+          "datasource": {
+            "type": "mysql",
+            "uid": "pilates-mysql"
           },
-          "format": 1,
-          "rawSQL": "SELECT count(*) AS value\nFROM infra_pilates_gold.pilates_insights\nWHERE TRIM(percentual_home_office) <> ''\n  AND TRIM(indice_interesse_pilates) <> ''",
+          "format": "table",
+          "rawSql": "WITH ref AS (\n  SELECT DATE_FORMAT(MAX(data_inicio),'%Y-%m') AS mes FROM aluno_plano\n),\nini AS (\n  SELECT COUNT(*) AS v FROM aluno_plano p JOIN ref ON DATE_FORMAT(p.data_inicio,'%Y-%m') = ref.mes\n),\nfim AS (\n  SELECT COUNT(*) AS v FROM aluno_plano p JOIN ref ON DATE_FORMAT(p.data_fim,'%Y-%m') = ref.mes\n)\nSELECT (ini.v - fim.v) AS saldo_base,\n       ini.v AS planos_iniciados,\n       fim.v AS planos_encerrados\nFROM ini, fim",
           "refId": "A"
         }
       ],
-      "title": "Anos com as duas séries disponíveis",
+      "title": "Saldo de base (último mês)",
       "type": "stat"
     },
     {
       "datasource": {
-        "type": "grafana-athena-datasource",
-        "uid": "pilates-athena"
+        "type": "datasource",
+        "uid": "-- Mixed --"
       },
       "fieldConfig": {
         "defaults": {
@@ -333,9 +341,11 @@
             "mode": "palette-classic"
           },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
             "axisLabel": "",
             "axisPlacement": "auto",
-            "barAlignment": 0,
             "drawStyle": "line",
             "fillOpacity": 10,
             "gradientMode": "none",
@@ -344,14 +354,15 @@
               "tooltip": false,
               "viz": false
             },
-            "lineInterpolation": "linear",
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "pointSize": 6,
+            "pointSize": 4,
             "scaleDistribution": {
               "type": "linear"
             },
             "showPoints": "auto",
-            "spanNulls": false,
+            "spanNulls": true,
             "stacking": {
               "group": "A",
               "mode": "none"
@@ -376,89 +387,236 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Home office (%)"
+              "options": "Aulas no estúdio (índice)"
             },
             "properties": [
               {
+                "id": "custom.axisPlacement",
+                "value": "auto"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 8
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "auto"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#FF9830",
+                  "mode": "fixed"
+                }
+              },
+              {
                 "id": "unit",
-                "value": "percent"
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Interesse de busca (índice)"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "auto"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 12
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "auto"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Alunos com plano ativo (índice)"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "auto"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    10,
+                    10
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 4
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "auto"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "none"
               }
             ]
           }
         ]
       },
       "gridPos": {
-        "h": 9,
+        "h": 11,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 4
       },
       "id": 6,
       "options": {
         "legend": {
           "calcs": [
             "mean",
-            "max"
+            "min",
+            "max",
+            "lastNotNull"
           ],
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       },
       "targets": [
         {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
+          },
+          "format": 1,
+          "rawSQL": "WITH m AS (\n  SELECT date_trunc('month', date_parse(data, '%Y-%m-%d')) AS time,\n         AVG(TRY_CAST(NULLIF(TRIM(CAST(indice_busca AS VARCHAR)),'') AS DOUBLE)) AS v\n  FROM infra_pilates_gold.google_trends_interesse_mensal\n  WHERE lower(termo) = 'pilates'\n    AND date_parse(data, '%Y-%m-%d') >= date_add('year', -3, current_date)\n  GROUP BY 1\n)\nSELECT time,\n       (v / NULLIF(AVG(v) OVER (), 0)) * 100 AS \"Interesse de busca (índice)\"\nFROM m\nORDER BY time",
+          "refId": "A",
           "connectionArgs": {
+            "region": "__default",
             "catalog": "__default",
             "database": "__default",
-            "region": "__default",
             "resultReuseEnabled": false,
             "resultReuseMaxAgeInMinutes": 60
+          }
+        },
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "pilates-mysql"
           },
-          "format": 0,
-          "rawSQL": "SELECT cast(parse_datetime(concat(ano, '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       TRY_CAST(percentual_home_office AS double) AS \"Home office (%)\",\n       TRY_CAST(indice_interesse_pilates AS double) AS \"Interesse pilates (0-100)\"\nFROM infra_pilates_gold.pilates_insights\nWHERE TRIM(percentual_home_office) <> ''\n  AND TRIM(indice_interesse_pilates) <> ''\nORDER BY time",
-          "refId": "A"
+          "format": "time_series",
+          "rawSql": "WITH m AS (\n  SELECT DATE_FORMAT(data_aula, '%Y-%m-01') AS mes, COUNT(*) AS v\n  FROM aula\n  WHERE $__timeFilter(data_aula)\n    AND data_aula < DATE_FORMAT(CURDATE(), '%Y-%m-01')\n  GROUP BY 1\n),\nbase AS (SELECT AVG(v) AS avg_v FROM m)\nSELECT UNIX_TIMESTAMP(m.mes) AS time_sec,\n       (m.v / NULLIF(base.avg_v, 0)) * 100 AS value,\n       'Aulas no estúdio (índice)' AS metric\nFROM m CROSS JOIN base\nORDER BY time_sec",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "mysql",
+            "uid": "pilates-mysql"
+          },
+          "format": "time_series",
+          "rawSql": "WITH meses AS (\n  SELECT DATE_FORMAT(data_aula, '%Y-%m-01') AS mes\n  FROM aula\n  WHERE $__timeFilter(data_aula)\n    AND data_aula < DATE_FORMAT(CURDATE(), '%Y-%m-01')\n  GROUP BY 1\n),\nm AS (\n  SELECT meses.mes,\n         COUNT(DISTINCT ap.aluno_id) AS v\n  FROM meses\n  JOIN aluno_plano ap\n    ON ap.data_inicio <= LAST_DAY(STR_TO_DATE(meses.mes, '%Y-%m-%d'))\n   AND (ap.data_fim IS NULL OR ap.data_fim >= STR_TO_DATE(meses.mes, '%Y-%m-%d'))\n  GROUP BY 1\n),\nbase AS (SELECT AVG(v) AS avg_v FROM m)\nSELECT UNIX_TIMESTAMP(m.mes) AS time_sec,\n       (m.v / NULLIF(base.avg_v, 0)) * 100 AS value,\n       'Alunos com plano ativo (índice)' AS metric\nFROM m CROSS JOIN base\nORDER BY time_sec",
+          "refId": "C"
         }
       ],
-      "title": "Home office x interesse por Pilates — evolução anual",
-      "type": "timeseries"
+      "timeFrom": "3y",
+      "title": "Interesse de busca x aulas x alunos (mensal, índice base 100 = média do período)",
+      "type": "timeseries",
+      "description": "Linhas normalizadas pela média do período (100). 'Alunos com plano ativo' = alunos distintos com plano vigente no mês (base). Isso permite ver descolamento: ex. base de alunos estável e aulas caindo."
     },
     {
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "pilates-athena"
       },
+      "description": "Termos relacionados a Pilates com maior crescimento de busca (tipo 'rising' no Google Trends, Brasil).",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
             "axisLabel": "",
             "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
+            "fillOpacity": 80,
             "gradientMode": "none",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
               "viz": false
             },
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "pointSize": 4,
+            "lineWidth": 1,
             "scaleDistribution": {
               "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
             },
             "thresholdsStyle": {
               "mode": "off"
@@ -482,58 +640,68 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 15
       },
       "id": 7,
       "options": {
+        "barRadius": 0.05,
+        "barWidth": 0.72,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "mean",
-            "max"
-          ],
+          "calcs": [],
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
+          },
+          "format": 1,
+          "rawSQL": "SELECT consulta_relacionada AS termo,\n  TRY_CAST(NULLIF(TRIM(CAST(valor AS VARCHAR)),'') AS DOUBLE) AS \"Interesse\"\nFROM infra_pilates_gold.google_trends_termos_relacionados\nWHERE lower(termo) = 'pilates'\n  AND lower(tipo) = 'rising'\n  AND consulta_relacionada IS NOT NULL AND TRIM(consulta_relacionada) <> ''\nORDER BY TRY_CAST(NULLIF(TRIM(CAST(valor AS VARCHAR)),'') AS DOUBLE) DESC\nLIMIT 15",
+          "refId": "A",
           "connectionArgs": {
+            "region": "__default",
             "catalog": "__default",
             "database": "__default",
-            "region": "__default",
             "resultReuseEnabled": false,
             "resultReuseMaxAgeInMinutes": 60
-          },
-          "format": 0,
-          "rawSQL": "SELECT cast(date_parse(data, '%Y-%m-%d') AS timestamp) AS time,\n       MAX(CASE WHEN lower(termo) = 'pilates' THEN TRY_CAST(indice_busca AS double) END) AS \"Pilates (0-100)\",\n       MAX(CASE WHEN lower(termo) = 'home office' THEN TRY_CAST(indice_busca AS double) END) AS \"Home office (0-100)\"\nFROM infra_pilates_gold.google_trends_interesse_mensal\nWHERE date_parse(data, '%Y-%m-%d') >= DATE '2021-01-01'\nGROUP BY date_parse(data, '%Y-%m-%d')\nORDER BY time",
-          "refId": "A"
+          }
         }
       ],
-      "title": "Série mensal de busca — Pilates x home office (desde 2021)",
-      "type": "timeseries",
-      "timeFrom": "now-5y",
-      "timeShift": ""
+      "title": "Termos em alta relacionados a Pilates (Google Trends)",
+      "type": "barchart"
     },
     {
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "pilates-athena"
       },
+      "description": "Termos relacionados a Pilates mais buscados (tipo 'top' no Google Trends, Brasil).",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
             "axisLabel": "",
             "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "bars",
             "fillOpacity": 80,
             "gradientMode": "none",
             "hideFrom": {
@@ -541,17 +709,9 @@
               "tooltip": false,
               "viz": false
             },
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "pointSize": 4,
+            "lineWidth": 1,
             "scaleDistribution": {
               "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
             },
             "thresholdsStyle": {
               "mode": "off"
@@ -575,150 +735,70 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 15
       },
       "id": 8,
       "options": {
+        "barRadius": 0.05,
+        "barWidth": 0.72,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
         "legend": {
-          "calcs": [
-            "mean",
-            "max"
-          ],
+          "calcs": [],
           "displayMode": "list",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": false
         },
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "stacking": "none",
         "tooltip": {
-          "mode": "multi",
+          "mode": "single",
           "sort": "none"
-        }
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
       },
       "targets": [
         {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
+          },
+          "format": 1,
+          "rawSQL": "SELECT consulta_relacionada AS termo,\n  TRY_CAST(NULLIF(TRIM(CAST(valor AS VARCHAR)),'') AS DOUBLE) AS \"Interesse\"\nFROM infra_pilates_gold.google_trends_termos_relacionados\nWHERE lower(termo) = 'pilates'\n  AND lower(tipo) = 'top'\n  AND consulta_relacionada IS NOT NULL AND TRIM(consulta_relacionada) <> ''\nORDER BY TRY_CAST(NULLIF(TRIM(CAST(valor AS VARCHAR)),'') AS DOUBLE) DESC\nLIMIT 15",
+          "refId": "A",
           "connectionArgs": {
+            "region": "__default",
             "catalog": "__default",
             "database": "__default",
-            "region": "__default",
             "resultReuseEnabled": false,
             "resultReuseMaxAgeInMinutes": 60
-          },
-          "format": 0,
-          "rawSQL": "SELECT date_trunc('month', date_parse(data, '%Y-%m-%d')) AS time,\n       ROUND(AVG(CASE WHEN lower(termo) = 'pilates' THEN TRY_CAST(indice_busca AS double) END), 1) AS \"Pilates (0-100)\",\n       ROUND(AVG(CASE WHEN lower(termo) = 'home office' THEN TRY_CAST(indice_busca AS double) END), 1) AS \"Home office (0-100)\"\nFROM infra_pilates_gold.google_trends_interesse_mensal\nWHERE date_parse(data, '%Y-%m-%d') >= DATE '2021-01-01'\nGROUP BY date_trunc('month', date_parse(data, '%Y-%m-%d'))\nORDER BY time",
-          "refId": "A"
+          }
         }
       ],
-      "title": "Média histórica por mês (sazonalidade observada)",
-      "type": "timeseries",
-      "timeFrom": "now-5y",
-      "timeShift": ""
+      "title": "Termos mais buscados relacionados a Pilates (Google Trends)",
+      "type": "barchart"
     },
     {
       "datasource": {
         "type": "grafana-athena-datasource",
         "uid": "pilates-athena"
       },
+      "description": "Média histórica do índice de interesse por Pilates por mês (Jan–Dez, Google Trends BR). Mostra sazonalidade.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "pointSize": 4,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "unit": "none"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 10,
-        "w": 14,
-        "x": 0,
-        "y": 27
-      },
-      "id": 9,
-      "options": {
-        "legend": {
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
-          },
-          "format": 0,
-          "rawSQL": "SELECT cast(parse_datetime(concat(CAST(ano AS varchar), '-01-01'), 'yyyy-MM-dd') AS timestamp) AS time,\n       variacao_pilates_ponto AS \"Variacao do interesse em pontos\"\nFROM (\n  SELECT ano,\n         TRY_CAST(indice_interesse_pilates AS double) - LAG(TRY_CAST(indice_interesse_pilates AS double)) OVER (ORDER BY CAST(ano AS int)) AS variacao_pilates_ponto\n  FROM infra_pilates_gold.pilates_insights\n  WHERE TRIM(percentual_home_office) <> ''\n    AND TRIM(indice_interesse_pilates) <> ''\n) t\nORDER BY time",
-          "refId": "A"
-        }
-      ],
-      "title": "Anos com as duas séries: variação anual do interesse em pontos",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "grafana-athena-datasource",
-        "uid": "pilates-athena"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
             "axisColorMode": "text",
-            "axisLabel": "",
+            "axisLabel": "Índice médio de interesse",
             "axisPlacement": "auto",
             "fillOpacity": 80,
-            "gradientMode": "none",
+            "gradientMode": "hue",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -732,7 +812,6 @@
               "mode": "off"
             }
           },
-          "decimals": 1,
           "mappings": [],
           "thresholds": {
             "mode": "absolute",
@@ -743,20 +822,120 @@
               }
             ]
           },
-          "unit": "none"
+          "unit": "none",
+          "decimals": 1
         },
         "overrides": []
       },
       "gridPos": {
         "h": 10,
-        "w": 10,
-        "x": 14,
-        "y": 27
+        "w": 8,
+        "x": 0,
+        "y": 24
       },
-      "id": 10,
+      "id": 24,
       "options": {
-        "barRadius": 0,
-        "barWidth": 0.85,
+        "barRadius": 0.05,
+        "barWidth": 0.7,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
+          },
+          "format": 1,
+          "rawSQL": "WITH base AS (\n  SELECT month(date_parse(data,'%Y-%m-%d')) AS mes_num,\n         AVG(TRY_CAST(NULLIF(TRIM(CAST(indice_busca AS VARCHAR)),'') AS DOUBLE)) AS media_interesse\n  FROM infra_pilates_gold.google_trends_interesse_mensal\n  WHERE lower(termo)='pilates'\n  GROUP BY 1\n)\nSELECT CASE mes_num\n  WHEN 1 THEN 'Jan' WHEN 2 THEN 'Fev' WHEN 3 THEN 'Mar' WHEN 4 THEN 'Abr'\n  WHEN 5 THEN 'Mai' WHEN 6 THEN 'Jun' WHEN 7 THEN 'Jul' WHEN 8 THEN 'Ago'\n  WHEN 9 THEN 'Set' WHEN 10 THEN 'Out' WHEN 11 THEN 'Nov' WHEN 12 THEN 'Dez'\n END AS mes,\n media_interesse AS \"Interesse médio\"\nFROM base\nORDER BY mes_num",
+          "refId": "A",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false,
+            "resultReuseMaxAgeInMinutes": 60
+          }
+        }
+      ],
+      "title": "Sazonalidade do interesse por Pilates (média por mês)",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "grafana-athena-datasource",
+        "uid": "pilates-athena"
+      },
+      "description": "Prevalência anual de atividade física no lazer (VIGITEL/Ministério da Saúde, Brasil). Base anual (não há recorte mensal no gold).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#B877D9",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "% adultos ativos no lazer",
+            "axisPlacement": "auto",
+            "fillOpacity": 75,
+            "gradientMode": "hue",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "label": null,
+            "minVizWidth": 8
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 24
+      },
+      "id": 26,
+      "options": {
+        "barRadius": 0.05,
+        "barWidth": 0.6,
         "fullHighlight": false,
         "groupWidth": 0.7,
         "legend": {
@@ -766,31 +945,35 @@
           "showLegend": false
         },
         "orientation": "horizontal",
-        "showValue": "always",
+        "showValue": "auto",
         "stacking": "none",
         "tooltip": {
           "mode": "single",
           "sort": "none"
         },
-        "xField": "consulta_relacionada",
         "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0
+        "xTickLabelSpacing": 0,
+        "xTickLabelMaxLength": 5
       },
       "targets": [
         {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
           },
           "format": 1,
-          "rawSQL": "SELECT consulta_relacionada,\n       TRY_CAST(valor AS double) AS valor\nFROM infra_pilates_gold.google_trends_termos_relacionados\nWHERE lower(termo) = 'home office'\nORDER BY TRY_CAST(valor AS double) DESC\nLIMIT 12",
-          "refId": "A"
+          "rawSQL": "SELECT ano AS ano,\n  AVG(TRY_CAST(NULLIF(TRIM(CAST(prevalencia_atividade_fisica_pct AS VARCHAR)),'') AS DOUBLE)) AS \"Atividade física no lazer (%)\"\nFROM infra_pilates_gold.vigitel_atividade_fisica_por_ano\nWHERE TRY_CAST(ano AS integer) IS NOT NULL\nGROUP BY 1\nORDER BY 1",
+          "refId": "A",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false,
+            "resultReuseMaxAgeInMinutes": 60
+          }
         }
       ],
-      "title": "Termos relacionados a home office no Google Trends",
+      "title": "Atividade física no lazer por ano (VIGITEL)",
       "type": "barchart"
     },
     {
@@ -798,13 +981,139 @@
         "type": "grafana-athena-datasource",
         "uid": "pilates-athena"
       },
+      "description": "Contexto macro anual: interesse por Pilates (Google Trends) vs prática de atividade física no lazer (VIGITEL/Ministério da Saúde), normalizados (base 100 = média do período). VIGITEL disponível em 2011-2021, 2023-2024 (sem 2022/2025/2026). Correlação observada, não causal.",
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
-            "axisLabel": "",
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Índice (base 100 = média)",
+            "axisPlacement": "auto",
+            "drawStyle": "line",
+            "fillOpacity": 8,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": true
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Interesse Pilates (índice)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Atividade física geral (índice)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#B877D9",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 24
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-athena-datasource",
+            "uid": "pilates-athena"
+          },
+          "format": 1,
+          "rawSQL": "WITH g AS (\n  SELECT CAST(ano AS integer) AS ano,\n         AVG(TRY_CAST(NULLIF(TRIM(CAST(indice_medio AS VARCHAR)),'') AS DOUBLE)) AS interesse\n  FROM infra_pilates_gold.google_trends_interesse_por_ano\n  WHERE lower(termo)='pilates' AND TRY_CAST(ano AS integer) IS NOT NULL\n  GROUP BY 1\n),\nv AS (\n  SELECT CAST(ano AS integer) AS ano,\n         AVG(TRY_CAST(NULLIF(TRIM(CAST(prevalencia_atividade_fisica_pct AS VARCHAR)),'') AS DOUBLE)) AS vigitel\n  FROM infra_pilates_gold.vigitel_atividade_fisica_por_ano\n  WHERE TRY_CAST(ano AS integer) IS NOT NULL\n  GROUP BY 1\n),\nj AS (\n  SELECT g.ano, g.interesse, v.vigitel FROM g LEFT JOIN v ON g.ano = v.ano\n),\nbase AS (\n  SELECT AVG(interesse) AS avg_i, AVG(vigitel) AS avg_v FROM j\n)\nSELECT DATE_PARSE(CAST(j.ano AS VARCHAR), '%Y') AS time,\n       (j.interesse / NULLIF(base.avg_i,0)) * 100 AS \"Interesse Pilates (índice)\",\n       (j.vigitel / NULLIF(base.avg_v,0)) * 100 AS \"Atividade física geral (índice)\"\nFROM j CROSS JOIN base\nORDER BY time",
+          "refId": "A",
+          "connectionArgs": {
+            "region": "__default",
+            "catalog": "__default",
+            "database": "__default",
+            "resultReuseEnabled": false,
+            "resultReuseMaxAgeInMinutes": 60
+          }
+        }
+      ],
+      "title": "Macro contexto anual: interesse Pilates x atividade física geral",
+      "type": "timeseries",
+      "timeFrom": "5475d",
+      "maxDataPoints": 200
+    },
+    {
+      "datasource": {
+        "type": "mysql",
+        "uid": "pilates-mysql"
+      },
+      "description": "Evolução mensal do saldo de base (MySQL / aluno_plano): novos planos iniciados − planos encerrados no mês. Valores positivos indicam expansão da base; negativos indicam contração.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "Planos",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
@@ -815,20 +1124,21 @@
               "tooltip": false,
               "viz": false
             },
-            "lineInterpolation": "linear",
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
             "lineWidth": 2,
             "pointSize": 4,
             "scaleDistribution": {
               "type": "linear"
             },
             "showPoints": "auto",
-            "spanNulls": false,
+            "spanNulls": true,
             "stacking": {
               "group": "A",
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "off"
+              "mode": "line"
             }
           },
           "mappings": [],
@@ -836,77 +1146,127 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "transparent",
                 "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0
               }
             ]
           },
           "unit": "none"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Planos iniciados"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#73BF69",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 45
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Planos encerrados"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#F2495C",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 45
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Saldo de base"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#5794F2",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
-        "h": 9,
+        "h": 10,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 34
       },
-      "id": 12,
+      "id": 28,
       "options": {
         "legend": {
           "calcs": [
             "mean",
-            "max"
+            "min",
+            "max",
+            "lastNotNull"
           ],
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "none"
+          "sort": "desc"
         }
       },
       "targets": [
         {
-          "connectionArgs": {
-            "catalog": "__default",
-            "database": "__default",
-            "region": "__default",
-            "resultReuseEnabled": false,
-            "resultReuseMaxAgeInMinutes": 60
+          "datasource": {
+            "type": "mysql",
+            "uid": "pilates-mysql"
           },
-          "format": 0,
-          "rawSQL": "SELECT cast(date_parse(data, '%Y-%m-%d') AS timestamp) AS time,\n       MAX(CASE WHEN lower(termo) = 'pilates' THEN TRY_CAST(indice_busca AS double) END) AS \"Pilates (0-100)\",\n       MAX(CASE WHEN lower(termo) = 'home office' THEN TRY_CAST(indice_busca AS double) END) AS \"Home office (0-100)\"\nFROM infra_pilates_gold.google_trends_interesse_semanal\nWHERE TRIM(resolucao) = 'WEEK'\n  AND TRIM(parcial) <> 'true'\nGROUP BY date_parse(data, '%Y-%m-%d')\nORDER BY time",
+          "format": "time_series",
+          "rawSql": "WITH meses AS (\n  SELECT DATE_FORMAT(data_inicio, '%Y-%m-01') AS mes FROM aluno_plano\n  UNION\n  SELECT DATE_FORMAT(data_fim, '%Y-%m-01') AS mes FROM aluno_plano WHERE data_fim IS NOT NULL\n),\nini AS (\n  SELECT DATE_FORMAT(data_inicio, '%Y-%m-01') AS mes, COUNT(*) AS v\n  FROM aluno_plano\n  GROUP BY 1\n),\nfim AS (\n  SELECT DATE_FORMAT(data_fim, '%Y-%m-01') AS mes, COUNT(*) AS v\n  FROM aluno_plano\n  WHERE data_fim IS NOT NULL\n  GROUP BY 1\n)\nSELECT UNIX_TIMESTAMP(STR_TO_DATE(m.mes, '%Y-%m-%d')) AS time_sec,\n       COALESCE(i.v, 0) AS \"Planos iniciados\",\n       COALESCE(f.v, 0) AS \"Planos encerrados\",\n       CAST(COALESCE(i.v, 0) AS SIGNED) - CAST(COALESCE(f.v, 0) AS SIGNED) AS \"Saldo de base\"\nFROM meses m\nLEFT JOIN ini i ON i.mes = m.mes\nLEFT JOIN fim f ON f.mes = m.mes\nWHERE $__timeFilter(STR_TO_DATE(m.mes, '%Y-%m-%d'))\nORDER BY time_sec",
           "refId": "A"
         }
       ],
-      "title": "Série semanal de busca — Pilates x home office (últimos 5 anos)",
-      "type": "timeseries",
-      "timeFrom": "now-5y",
-      "timeShift": ""
+      "timeFrom": "3y",
+      "title": "Saldo de base mensal (MySQL): planos iniciados − encerrados",
+      "type": "timeseries"
     }
-  ],
-  "preload": false,
-  "refresh": "",
-  "schemaVersion": 39,
-  "tags": [
-    "pilates",
-    "home-office",
-    "sidra",
-    "google-trends"
-  ],
-  "templating": {
-    "list": []
-  },
-  "time": {
-    "from": "now-16y",
-    "to": "now"
-  },
-  "timepicker": {},
-  "timezone": "",
-  "title": "Pilates — Home office e procura",
-  "uid": "pilates-home-office",
-  "version": 9,
-  "weekStart": ""
+  ]
 }
